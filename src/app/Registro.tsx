@@ -1,7 +1,6 @@
 import { User, PlusCircle } from "lucide-react";
 import { useCallback, useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,

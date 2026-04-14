@@ -1,7 +1,6 @@
 import { Check, Edit2, Grid, Trash2, User, UserPlus, Users, X } from "lucide-react";
 import { useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
