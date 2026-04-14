@@ -138,32 +138,19 @@ export interface RegistroAsistencia {
   salida: string;
 }
 
-export interface Anomalia {
-  id: string;
-  empleadoNombre: string;
-  tipo: string;
-  fecha: string;
-  hora: string;
-  detalle: string;
-}
-
 interface AppContextType {
   areas: Area[];
   empleados: Empleado[];
   registros: RegistroAsistencia[];
-  anomalias: Anomalia[];
   addArea: (nombre: string) => void;
   addEmpleado: (nombre: string, areaId: string) => void;
   updateEmpleado: (id: string, nombre: string, areaId: string) => void;
   deleteEmpleado: (id: string) => void;
   addRegistro: (registro: RegistroAsistencia) => void;
-  updateRegistro: (registro: RegistroAsistencia) => void;
   deleteRegistro: (id: string) => void;
   clearRegistros: () => void;
   getAreaByEmpleado: (empleadoId: string) => Area | undefined;
   importEmpleados: (data: { nombre: string; area: string }[]) => void;
-  addAnomalia: (anomalia: Omit<Anomalia, 'id' | 'fecha' | 'hora'>) => void;
-  clearAnomalias: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -178,7 +165,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [areas, setAreas] = useState<Area[]>([]);
   const [empleados, setEmpleados] = useState<Empleado[]>([]);
   const [registros, setRegistros] = useState<RegistroAsistencia[]>([]);
-  const [anomalias, setAnomalias] = useState<Anomalia[]>([]);
 
   useEffect(() => {
     loadData();
@@ -189,12 +175,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const areasStr = localStorage.getItem(STORAGE_KEYS.AREAS);
       const empleadosStr = localStorage.getItem(STORAGE_KEYS.EMPLEADOS);
       const registrosStr = localStorage.getItem(STORAGE_KEYS.REGISTROS);
-      const anomaliasStr = localStorage.getItem("asistencia_anomalias");
 
       let loadedAreas: Area[] = areasStr ? JSON.parse(areasStr) : [];
       let loadedEmpleados: Empleado[] = empleadosStr ? JSON.parse(empleadosStr) : [];
       let loadedRegistros: RegistroAsistencia[] = registrosStr ? JSON.parse(registrosStr) : [];
-      let loadedAnomalias: Anomalia[] = anomaliasStr ? JSON.parse(anomaliasStr) : [];
 
       // Cargar empleados por defecto si no se han cargado antes
       const defaultsLoaded = localStorage.getItem("asistencia_defaults_loaded");
@@ -231,7 +215,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAreas(loadedAreas);
       setEmpleados(loadedEmpleados);
       setRegistros(loadedRegistros);
-      setAnomalias(loadedAnomalias);
     } catch {}
   };
 
@@ -297,17 +280,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [registros]
   );
 
-  const updateRegistro = useCallback(
-    (registro: RegistroAsistencia) => {
-      const updated = registros.map((r) =>
-        r.id === registro.id ? registro : r
-      );
-      setRegistros(updated);
-      saveRegistros(updated);
-    },
-    [registros]
-  );
-
   const deleteRegistro = useCallback(
     (id: string) => {
       const updated = registros.filter((r) => r.id !== id);
@@ -366,43 +338,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [areas, empleados]
   );
 
-  const addAnomalia = useCallback((anomalia: Omit<Anomalia, 'id' | 'fecha' | 'hora'>) => {
-    const now = new Date();
-    const nueva: Anomalia = {
-      ...anomalia,
-      id: genId(),
-      fecha: now.toLocaleDateString(),
-      hora: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-    const updated = [nueva, ...anomalias];
-    setAnomalias(updated);
-    localStorage.setItem("asistencia_anomalias", JSON.stringify(updated));
-  }, [anomalias]);
-
-  const clearAnomalias = useCallback(() => {
-    setAnomalias([]);
-    localStorage.removeItem("asistencia_anomalias");
-  }, []);
-
   return (
     <AppContext.Provider
       value={{
         areas,
         empleados,
         registros,
-        anomalias,
         addArea,
         addEmpleado,
         updateEmpleado,
         deleteEmpleado,
         addRegistro,
-        updateRegistro,
         deleteRegistro,
         clearRegistros,
         getAreaByEmpleado,
         importEmpleados,
-        addAnomalia,
-        clearAnomalias,
       }}
     >
       {children}

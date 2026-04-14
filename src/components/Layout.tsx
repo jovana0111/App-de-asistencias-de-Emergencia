@@ -1,6 +1,6 @@
 import { View, StyleSheet, Pressable, Text } from "react-native";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { Clock, Users, List as ListIcon, LayoutDashboard } from "lucide-react";
+import { Clock, Users, List as ListIcon } from "lucide-react";
 import { useColors } from "../hooks/useColors";
 
 export default function Layout() {
@@ -10,7 +10,6 @@ export default function Layout() {
   const s = styles(colors);
 
   const tabs = [
-    { name: "Kiosco", path: "/kiosk", icon: LayoutDashboard },
     { name: "Registro", path: "/registro", icon: Clock },
     { name: "Empleados", path: "/empleados", icon: Users },
     { name: "Lista", path: "/lista", icon: ListIcon },

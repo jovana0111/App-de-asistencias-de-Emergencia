@@ -1,5 +1,5 @@
-import { Trash2, Clipboard, Download, Clock, ChevronDown, ChevronUp, Edit2, X, Check } from "lucide-react";
-import { useState, useMemo } from "react";
+import { Trash2, Trash, Clipboard, Download, Clock } from "lucide-react";
+import { useState } from "react";
 import {
   Alert,
   FlatList,
@@ -9,8 +9,6 @@ import {
   Text,
   View,
   Image,
-  Modal,
-  TextInput,
 } from "react-native";
 import logo from "../../assets/images/logo.png";
 
@@ -24,11 +22,12 @@ function toOdooDatetime(dt: string): string {
 }
 
 function registrosToCSV(registros: RegistroAsistencia[]): string {
-  const header = "sep=;\nArea;Empleado;Turno;Entrada;Salida\n";
+  // Excel trick to specify the separator
+  const header = "sep=;\nArea;Empleado;Entrada;Salida\n";
   const rows = registros
     .map(
       (r) =>
-        `"${r.areaNombre}";"${r.empleadoNombre}";"${r.turno}";"${toOdooDatetime(r.entrada)}";"${toOdooDatetime(r.salida)}"`
+        `"${r.areaNombre}";"${r.empleadoNombre}";"${toOdooDatetime(r.entrada)}";"${toOdooDatetime(r.salida)}"`
     )
     .join("\n");
   return header + rows;
@@ -36,34 +35,26 @@ function registrosToCSV(registros: RegistroAsistencia[]): string {
 
 export default function ListaScreen() {
   const colors = useColors();
-  const { registros, deleteRegistro, clearRegistros, updateRegistro } = useApp();
-  const [expandedTurns, setExpandedTurns] = useState<string[]>([]);
-  const [editItem, setEditItem] = useState<RegistroAsistencia | null>(null);
+  const { registros, deleteRegistro, clearRegistros } = useApp();
+  const [filtro, setFiltro] = useState<string | null>(null);
 
-  // Agrupamiento por Turno
-  const groupedByTurn = useMemo(() => {
-    const groups: Record<string, RegistroAsistencia[]> = {};
-    registros.forEach((r) => {
-      if (!groups[r.turno]) groups[r.turno] = [];
-      groups[r.turno].push(r);
-    });
-    return groups;
-  }, [registros]);
+  const areasUnicas = Array.from(new Set(registros.map((r) => r.areaNombre)));
+  const registrosFiltrados =
+    filtro ? registros.filter((r) => r.areaNombre === filtro) : registros;
 
-  const toggleTurn = (turn: string) => {
-    setExpandedTurns(prev => 
-      prev.includes(turn) ? prev.filter(t => t !== turn) : [...prev, turn]
-    );
-  };
-
-  const handleExportarShift = (turn: string, data: RegistroAsistencia[]) => {
-    const csv = registrosToCSV(data);
-    const dateStr = new Date().toISOString().slice(0, 10);
-    const fileName = `asistencia_${dateStr}_${turn.replace(/\s+/g, '_')}.csv`;
+  const handleExportar = () => {
+    if (registros.length === 0) {
+      Alert.alert("Sin datos", "No hay registros para exportar");
+      return;
+    }
+    const csv = registrosToCSV(registros);
+    const fileName = `asistencia_${new Date().toISOString().slice(0, 10)}.csv`;
 
     try {
       const BOM = "\uFEFF";
-      const blob = new Blob([BOM + csv], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob([BOM + csv], {
+        type: "text/csv;charset=utf-8;",
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -77,10 +68,15 @@ export default function ListaScreen() {
     }
   };
 
-  const handleUpdate = () => {
-    if (editItem) {
-      updateRegistro(editItem);
-      setEditItem(null);
+  const handleDelete = (id: string, nombre: string) => {
+    if (confirm(`¿Eliminar el registro de ${nombre}?`)) {
+      deleteRegistro(id);
+    }
+  };
+
+  const handleClear = () => {
+    if (confirm("¿Limpiar lista? Esto eliminará todos los registros.")) {
+      clearRegistros();
     }
   };
 
@@ -97,177 +93,288 @@ export default function ListaScreen() {
     },
     logo: { width: 38, height: 38, borderRadius: 8 },
     headerInfo: { flex: 1 },
-    headerTitle: { fontSize: 18, fontWeight: "700", color: colors.headerFg },
-    headerCount: { fontSize: 11, color: "rgba(241,230,210,0.65)" },
-    scroll: { flex: 1 },
-    turnSection: {
-      backgroundColor: '#fff',
-      marginHorizontal: 16,
-      marginTop: 12,
-      borderRadius: 20,
-      overflow: 'hidden',
-      borderWidth: 1,
+    headerTitle: {
+      fontSize: 18,
+      fontWeight: "700" as const,
+      color: colors.headerFg,
+      letterSpacing: -0.3,
+    },
+    headerCount: {
+      fontSize: 11,
+      color: "rgba(241,230,210,0.65)",
+      marginTop: 1,
+    },
+    trashBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: "rgba(241,230,210,0.15)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    filterBar: {
+      backgroundColor: colors.card,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    filterScroll: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    chip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 18,
+      backgroundColor: colors.background,
+      borderWidth: 1.2,
       borderColor: colors.border,
+      marginRight: 6,
+    },
+    chipSel: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    chipText: {
+      fontSize: 12,
+      fontWeight: "600" as const,
+      color: colors.secondary,
+    },
+    chipTextSel: { color: "#fff" },
+    list: { flex: 1 },
+    row: {
+      backgroundColor: colors.card,
+      marginHorizontal: 16,
+      marginTop: 8,
+      borderRadius: 16,
+      padding: 14,
       shadowColor: "#000",
-      shadowOpacity: 0.05,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
       elevation: 2,
     },
-    turnHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      padding: 16,
-      backgroundColor: colors.accent,
+    rowTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 8,
+      gap: 6,
     },
-    turnTitle: { fontSize: 15, fontWeight: '800', color: colors.foreground, flex: 1 },
-    empRow: {
-        padding: 14,
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
+    areaTag: {
+      backgroundColor: colors.primary,
+      borderRadius: 6,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
     },
-    empTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-    empName: { fontSize: 14, fontWeight: '700', color: colors.foreground, flex: 1 },
-    areaTag: { backgroundColor: colors.primary, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginRight: 8 },
-    areaText: { fontSize: 9, color: '#fff', fontWeight: '800' },
-    timeRow: { flexDirection: 'row', gap: 12 },
-    timeBox: { flex: 1 },
-    timeLabel: { fontSize: 8, color: colors.secondary, fontWeight: '700', textTransform: 'uppercase' },
-    timeVal: { fontSize: 11, color: colors.foreground, fontWeight: '600' },
-    actions: { flexDirection: 'row', gap: 10 },
-    iconBtn: { padding: 4 },
-    exportShiftBtn: {
-        padding: 10,
-        backgroundColor: colors.secondary,
-        margin: 12,
-        borderRadius: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6
+    areaTagText: {
+      fontSize: 10,
+      fontWeight: "700" as const,
+      color: "#fff",
+      letterSpacing: 0.4,
     },
-    exportText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-    modalContent: { backgroundColor: '#fff', borderRadius: 24, padding: 24 },
-    modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 20 },
-    inputLabel: { fontSize: 11, fontWeight: '700', color: colors.secondary, marginBottom: 4 },
-    input: { backgroundColor: '#f8fafc', borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, marginBottom: 16 },
-    modalBtns: { flexDirection: 'row', gap: 12 },
-    modalBtn: { flex: 1, padding: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
+    nombre: {
+      fontSize: 14,
+      fontWeight: "600" as const,
+      color: colors.foreground,
+      flex: 1,
+    },
+    turnoRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      marginBottom: 8,
+    },
+    turnoText: {
+      fontSize: 11,
+      color: colors.secondary,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginBottom: 8,
+    },
+    horario: { flexDirection: "row", gap: 6 },
+    horarioItem: {
+      flex: 1,
+      backgroundColor: colors.background,
+      borderRadius: 8,
+      padding: 8,
+    },
+    horarioLabel: {
+      fontSize: 9,
+      fontWeight: "700" as const,
+      color: colors.secondary,
+      textTransform: "uppercase",
+      letterSpacing: 0.7,
+    },
+    horarioValue: {
+      fontSize: 12,
+      fontWeight: "600" as const,
+      color: colors.foreground,
+      marginTop: 2,
+    },
+    deleteBtn: { padding: 4 },
+    emptyContainer: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingTop: 60,
+      gap: 10,
+    },
+    emptyIcon: {
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      backgroundColor: colors.card,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: "700" as const,
+      color: colors.foreground,
+    },
+    emptySub: {
+      fontSize: 13,
+      color: colors.mutedForeground,
+      textAlign: "center",
+      paddingHorizontal: 30,
+    },
+    exportBtn: {
+      backgroundColor: colors.secondary,
+      borderRadius: 12,
+      paddingVertical: 14,
+      alignItems: "center",
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 8,
+      marginHorizontal: 16,
+      marginTop: 8,
+      marginBottom: 20,
+    },
+    exportBtnText: {
+      fontSize: 14,
+      fontWeight: "700" as const,
+      color: "#fff",
+    },
   });
+
+  const renderRow = ({ item }: { item: RegistroAsistencia }) => (
+    <View style={s.row}>
+      <View style={s.rowTop}>
+        {item.areaNombre ? (
+          <View style={s.areaTag}>
+            <Text style={s.areaTagText}>{item.areaNombre}</Text>
+          </View>
+        ) : null}
+        <Text style={s.nombre} numberOfLines={1}>
+          {item.empleadoNombre}
+        </Text>
+        <Pressable
+          style={s.deleteBtn}
+          onPress={() => handleDelete(item.id, item.empleadoNombre)}
+        >
+          <Trash2 size={14} color={colors.destructive} />
+        </Pressable>
+      </View>
+      <View style={s.turnoRow}>
+        <Clock size={11} color={colors.secondary} />
+        <Text style={s.turnoText}>{item.turno}</Text>
+      </View>
+      <View style={s.divider} />
+      <View style={s.horario}>
+        <View style={s.horarioItem}>
+          <Text style={s.horarioLabel}>Entrada</Text>
+          <Text style={s.horarioValue}>{item.entrada}</Text>
+        </View>
+        <View style={s.horarioItem}>
+          <Text style={s.horarioLabel}>Salida</Text>
+          <Text style={s.horarioValue}>{item.salida}</Text>
+        </View>
+      </View>
+    </View>
+  );
 
   return (
     <View style={s.container}>
       <View style={s.header}>
-        <Image source={logo as any} style={s.logo} resizeMode="contain" />
+        <Image
+          source={logo as any}
+          style={s.logo}
+          resizeMode="contain"
+        />
         <View style={s.headerInfo}>
-            <Text style={s.headerTitle}>Gestión de Turnos</Text>
-            <Text style={s.headerCount}>{registros.length} registros totales</Text>
+          <Text style={s.headerTitle}>Lista de Asistencia</Text>
+          <Text style={s.headerCount}>
+            {registros.length} registro{registros.length !== 1 ? "s" : ""}
+          </Text>
         </View>
-        <Pressable onPress={() => clearRegistros()} style={{ padding: 8 }}>
-            <Trash2 size={20} color={colors.headerFg} />
-        </Pressable>
+        {registros.length > 0 && (
+          <Pressable style={s.trashBtn} onPress={handleClear}>
+            <Trash size={16} color={colors.headerFg} />
+          </Pressable>
+        )}
       </View>
 
-      <ScrollView style={s.scroll}>
-        {Object.keys(groupedByTurn).length === 0 ? (
-            <View style={{ alignItems: 'center', marginTop: 100 }}>
-                <Clipboard size={48} color={colors.border} />
-                <Text style={{ marginTop: 12, color: colors.secondary }}>No hay registros por turno</Text>
+      {areasUnicas.length > 1 && (
+        <View style={s.filterBar}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={s.filterScroll}
+          >
+            <Pressable
+              style={[s.chip, !filtro && s.chipSel]}
+              onPress={() => setFiltro(null)}
+            >
+              <Text style={[s.chipText, !filtro && s.chipTextSel]}>Todos</Text>
+            </Pressable>
+            {areasUnicas.map((area) => (
+              <Pressable
+                key={area}
+                style={[s.chip, filtro === area && s.chipSel]}
+                onPress={() => setFiltro(filtro === area ? null : area)}
+              >
+                <Text style={[s.chipText, filtro === area && s.chipTextSel]}>
+                  {area}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      <FlatList
+        style={s.list}
+        data={registrosFiltrados}
+        keyExtractor={(item: RegistroAsistencia) => item.id}
+        renderItem={renderRow}
+        scrollEnabled={registrosFiltrados.length > 0}
+        ListEmptyComponent={
+          <View style={s.emptyContainer}>
+            <View style={s.emptyIcon}>
+              <Clipboard size={24} color={colors.mutedForeground} />
             </View>
-        ) : (
-            Object.entries(groupedByTurn).map(([turn, emps]) => (
-                <View key={turn} style={s.turnSection}>
-                    <Pressable style={s.turnHeader} onPress={() => toggleTurn(turn)}>
-                        <Clock size={18} color={colors.primary} style={{ marginRight: 10 }} />
-                        <Text style={s.turnTitle}>{turn}</Text>
-                        <Text style={{ fontSize: 12, color: colors.secondary, marginRight: 10 }}>{emps.length} pers.</Text>
-                        {expandedTurns.includes(turn) ? <ChevronUp size={20} color={colors.secondary} /> : <ChevronDown size={20} color={colors.secondary} />}
-                    </Pressable>
-
-                    {expandedTurns.includes(turn) && (
-                        <View>
-                            {emps.map(emp => (
-                                <View key={emp.id} style={s.empRow}>
-                                    <View style={s.empTop}>
-                                        <View style={s.areaTag}><Text style={s.areaText}>{emp.areaNombre}</Text></View>
-                                        <Text style={s.empName}>{emp.empleadoNombre}</Text>
-                                        <View style={s.actions}>
-                                            <Pressable style={s.iconBtn} onPress={() => setEditItem(emp)}>
-                                                <Edit2 size={14} color={colors.primary} />
-                                            </Pressable>
-                                            <Pressable style={s.iconBtn} onPress={() => deleteRegistro(emp.id)}>
-                                                <Trash2 size={14} color={colors.destructive} />
-                                            </Pressable>
-                                        </View>
-                                    </View>
-                                    <View style={s.timeRow}>
-                                        <View style={s.timeBox}>
-                                            <Text style={s.timeLabel}>Entrada</Text>
-                                            <Text style={s.timeVal}>{emp.entrada}</Text>
-                                        </View>
-                                        <View style={s.timeBox}>
-                                            <Text style={s.timeLabel}>Salida</Text>
-                                            <Text style={s.timeVal}>{emp.salida}</Text>
-                                        </View>
-                                    </View>
-                                </View>
-                            ))}
-                            <Pressable style={s.exportShiftBtn} onPress={() => handleExportarShift(turn, emps)}>
-                                <Download size={16} color="#fff" />
-                                <Text style={s.exportText}>Exportar {turn}</Text>
-                            </Pressable>
-                        </View>
-                    )}
-                </View>
-            ))
-        )}
-        <View style={{ height: 40 }} />
-      </ScrollView>
-
-      {/* Modal para Editar Registro */}
-      <Modal visible={!!editItem} transparent animationType="fade">
-          <View style={s.modalOverlay}>
-              <View style={s.modalContent}>
-                  <Text style={s.modalTitle}>Editar Registro</Text>
-                  
-                  <Text style={s.inputLabel}>Nombre del Empleado</Text>
-                  <TextInput 
-                    style={s.input} 
-                    value={editItem?.empleadoNombre} 
-                    onChangeText={txt => setEditItem(prev => prev ? {...prev, empleadoNombre: txt} : null)}
-                  />
-
-                  <View style={{ flexDirection: 'row', gap: 12 }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={s.inputLabel}>Hora Entrada</Text>
-                        <TextInput 
-                            style={s.input} 
-                            value={editItem?.entrada} 
-                            onChangeText={txt => setEditItem(prev => prev ? {...prev, entrada: txt} : null)}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={s.inputLabel}>Hora Salida</Text>
-                        <TextInput 
-                            style={s.input} 
-                            value={editItem?.salida} 
-                            onChangeText={txt => setEditItem(prev => prev ? {...prev, salida: txt} : null)}
-                        />
-                      </View>
-                  </View>
-
-                  <View style={s.modalBtns}>
-                      <Pressable style={[s.modalBtn, { backgroundColor: '#f1f5f9' }]} onPress={() => setEditItem(null)}>
-                          <X size={18} color={colors.secondary} />
-                          <Text style={{ color: colors.secondary, fontWeight: '700' }}>Cancelar</Text>
-                      </Pressable>
-                      <Pressable style={[s.modalBtn, { backgroundColor: colors.primary }]} onPress={handleUpdate}>
-                          <Check size={18} color="#fff" />
-                          <Text style={{ color: '#fff', fontWeight: '700' }}>Guardar</Text>
-                      </Pressable>
-                  </View>
-              </View>
+            <Text style={s.emptyTitle}>Sin registros</Text>
+            <Text style={s.emptySub}>
+              Agrega empleados desde la pantalla de Registro
+            </Text>
           </View>
-      </Modal>
+        }
+        ListFooterComponent={<View style={{ height: 10 }} />}
+      />
+
+      {registros.length > 0 && (
+        <Pressable
+        style={({ pressed }: { pressed: boolean }) => [
+          s.exportBtn,
+          pressed && { opacity: 0.85 },
+        ]}
+          onPress={handleExportar}
+        >
+          <Download size={18} color="#fff" />
+          <Text style={s.exportBtnText}>Exportar CSV / Excel</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
