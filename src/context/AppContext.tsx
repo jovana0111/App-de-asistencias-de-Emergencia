@@ -5,6 +5,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { View, Text, Pressable, StyleSheet, Modal } from "react-native";
 
 const EMPLEADOS_DEFAULT = [
   "ADAME GUTIERREZ ALMA GABRIELA",
@@ -475,62 +476,108 @@ function GlobalAlert() {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: 'rgba(33,7,6,0.65)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 99999,
-      backdropFilter: 'blur(4px)',
-      padding: 20
-    }}>
-      <div style={{
-        backgroundColor: '#FFFFFF',
-        width: '100%',
-        maxWidth: 360,
-        borderRadius: 24,
-        padding: 24,
-        boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
-        animation: 'alertIn 0.3s ease-out'
-      }}>
-        <h3 style={{ margin: '0 0 10px', fontSize: 18, color: '#210706', fontWeight: 700 }}>{alertConfig.title}</h3>
-        <p style={{ margin: '0 0 24px', fontSize: 14, color: '#5E657B', lineHeight: 1.5 }}>{alertConfig.message}</p>
-        
-        <div style={{ display: 'flex', gap: 12 }}>
-          {alertConfig.type === 'confirm' && (
-            <button 
-              onClick={handleCancel}
-              style={{
-                flex: 1, backgroundColor: '#F1E6D2', border: 'none', borderRadius: 12,
-                padding: '12px', fontSize: 14, fontWeight: 700, color: '#5E657B', cursor: 'pointer'
-              }}
+    <Modal
+      visible={alertConfig.show}
+      transparent={true}
+      animationType="fade"
+      onRequestClose={hideAlert}
+    >
+      <View style={appStyles.overlay}>
+        <View style={appStyles.card}>
+          <Text style={appStyles.title}>{alertConfig.title}</Text>
+          <Text style={appStyles.message}>{alertConfig.message}</Text>
+          
+          <View style={appStyles.buttonRow}>
+            {alertConfig.type === 'confirm' && (
+              <Pressable 
+                onPress={handleCancel}
+                style={[appStyles.button, appStyles.cancelButton]}
+              >
+                <Text style={appStyles.cancelButtonText}>Cancelar</Text>
+              </Pressable>
+            )}
+            <Pressable 
+              onPress={handleConfirm}
+              style={[
+                appStyles.button, 
+                alertConfig.type === 'confirm' ? appStyles.confirmButton : appStyles.infoButton
+              ]}
             >
-              Cancelar
-            </button>
-          )}
-          <button 
-            onClick={handleConfirm}
-            style={{
-              flex: 2, backgroundColor: alertConfig.type === 'confirm' ? '#891D1A' : '#5E657B', 
-              border: 'none', borderRadius: 12, padding: '12px', fontSize: 14, 
-              fontWeight: 700, color: '#FFFFFF', cursor: 'pointer'
-            }}
-          >
-            {alertConfig.type === 'confirm' ? 'Aceptar' : 'Entendido'}
-          </button>
-        </div>
-      </div>
-      <style>{`
-        @keyframes alertIn {
-          from { opacity: 0; transform: scale(0.9) translateY(20px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-      `}</style>
-    </div>
+              <Text style={appStyles.confirmButtonText}>
+                {alertConfig.type === 'confirm' ? 'Aceptar' : 'Entendido'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
+
+const appStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(33,7,6,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 24,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#210706',
+    marginBottom: 8,
+  },
+  message: {
+    fontSize: 14,
+    color: '#5E657B',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  button: {
+    flex: 1,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelButton: {
+    backgroundColor: '#F1E6D2',
+    flex: 0.6,
+  },
+  confirmButton: {
+    backgroundColor: '#891D1A',
+  },
+  infoButton: {
+    backgroundColor: '#5E657B',
+  },
+  cancelButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#5E657B',
+  },
+  confirmButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+});
 
 export function useApp() {
   const ctx = useContext(AppContext);
