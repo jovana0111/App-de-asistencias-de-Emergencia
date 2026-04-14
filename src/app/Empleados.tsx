@@ -1,4 +1,4 @@
-import { Check, Edit2, Grid, Trash2, User, UserPlus, Users } from "lucide-react";
+import { Check, Edit2, Grid, Trash2, User, UserPlus, Users, X } from "lucide-react";
 import { useState } from "react";
 import {
   Alert,
@@ -9,49 +9,100 @@ import {
   TextInput,
   View,
   Image,
+  Modal,
 } from "react-native";
 import logo from "../../assets/images/logo.png";
 
-import { useApp, Empleado } from "../context/AppContext";
+import { useApp, Empleado, Area } from "../context/AppContext";
 import { useColors } from "../hooks/useColors";
 
 export default function EmpleadosScreen() {
   const colors = useColors();
-  const { areas, empleados, addArea, addEmpleado, updateEmpleado, deleteEmpleado } = useApp();
+  const { areas, empleados, addArea, updateArea, deleteArea, addEmpleado, updateEmpleado, deleteEmpleado, showAlert } = useApp();
 
   const [nuevaArea, setNuevaArea] = useState("");
   const [nuevoEmp, setNuevoEmp] = useState("");
   const [areaSelId, setAreaSelId] = useState<string>("");
   const [tab, setTab] = useState<"areas" | "empleados">("areas");
   const [editingEmpId, setEditingEmpId] = useState<string | null>(null);
+  const [editingAreaId, setEditingAreaId] = useState<string | null>(null);
+  const [tempAreaNombre, setTempAreaNombre] = useState("");
 
   const handleAddArea = () => {
     if (!nuevaArea.trim()) {
-      Alert.alert("Error", "Ingresa el nombre del area");
+      showAlert({ title: "Atención", message: "Ingresa el nombre del área", type: "info" });
       return;
     }
     addArea(nuevaArea);
     setNuevaArea("");
   };
+ 
+  const handleEditArea = (area: Area) => {
+    setEditingAreaId(area.id);
+    setTempAreaNombre(area.nombre);
+  };
+ 
+  const handleSaveArea = () => {
+    if (!tempAreaNombre.trim()) {
+      showAlert({ title: "Atención", message: "Ingresa el nombre del área", type: "info" });
+      return;
+    }
+    showAlert({
+      title: "Guardar Cambios",
+      message: "¿Estás seguro de guardar los cambios en el área?",
+      type: "confirm",
+      onConfirm: () => {
+        updateArea(editingAreaId!, tempAreaNombre);
+        setEditingAreaId(null);
+        setTempAreaNombre("");
+      }
+    });
+  };
+ 
+  const handleDeleteArea = (area: Area) => {
+    const hasEmployees = empleados.some(e => e.areaId === area.id);
+    if (hasEmployees) {
+      showAlert({ 
+        title: "Acción Denegada", 
+        message: "No se puede eliminar el área porque tiene empleados asignados.", 
+        type: "info" 
+      });
+      return;
+    }
+    showAlert({
+      title: "Eliminar Área",
+      message: `¿Estás seguro de eliminar el área "${area.nombre}"?`,
+      type: "confirm",
+      onConfirm: () => deleteArea(area.id)
+    });
+  };
 
   const handleAddEmpleado = () => {
     if (!nuevoEmp.trim()) {
-      Alert.alert("Error", "Ingresa el nombre del empleado");
+      showAlert({ title: "Atención", message: "Ingresa el nombre del empleado", type: "info" });
       return;
     }
     if (!areaSelId) {
-      Alert.alert("Error", "Selecciona un area");
+      showAlert({ title: "Atención", message: "Selecciona un área", type: "info" });
       return;
     }
     
     if (editingEmpId) {
-      updateEmpleado(editingEmpId, nuevoEmp, areaSelId);
-      setEditingEmpId(null);
+      showAlert({
+        title: "Guardar Cambios",
+        message: "¿Estás seguro de guardar los cambios del empleado?",
+        type: "confirm",
+        onConfirm: () => {
+          updateEmpleado(editingEmpId, nuevoEmp, areaSelId);
+          setEditingEmpId(null);
+          setNuevoEmp("");
+          setAreaSelId("");
+        }
+      });
     } else {
       addEmpleado(nuevoEmp, areaSelId);
+      setNuevoEmp("");
     }
-    
-    setNuevoEmp("");
   };
 
   const handleEdit = (emp: Empleado) => {
@@ -61,21 +112,21 @@ export default function EmpleadosScreen() {
     setTab("empleados");
   };
 
-  const handleDelete = (id: string) => {
-    Alert.alert(
-      "Eliminar Empleado",
-      "¿Estas seguro de eliminar este empleado?",
-      [
-        { text: "Cancelar", style: "cancel" },
-        { text: "Eliminar", style: "destructive", onPress: () => deleteEmpleado(id) }
-      ]
-    );
+  const handleDelete = (id: string, nombre: string) => {
+    showAlert({
+      title: "Eliminar Empleado",
+      message: `¿Estás seguro de eliminar a ${nombre}?`,
+      type: "confirm",
+      onConfirm: () => deleteEmpleado(id)
+    });
   };
 
   const cancelEdit = () => {
     setEditingEmpId(null);
     setNuevoEmp("");
     setAreaSelId("");
+    setEditingAreaId(null);
+    setTempAreaNombre("");
   };
 
   const s = StyleSheet.create({
@@ -277,6 +328,39 @@ export default function EmpleadosScreen() {
       color: colors.mutedForeground,
       paddingTop: 3,
     },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(33,7,6,0.6)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+    },
+    modalContent: {
+      backgroundColor: colors.card,
+      width: '100%',
+      maxWidth: 400,
+      borderRadius: 20,
+      padding: 20,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.3,
+      shadowRadius: 20,
+      elevation: 10,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: '700' as const,
+      color: colors.foreground,
+    },
+    closeBtn: {
+      padding: 5,
+    },
   });
 
   const areasConConteo = areas.map((area) => ({
@@ -358,6 +442,14 @@ export default function EmpleadosScreen() {
                         {area.count} empleado{area.count !== 1 ? "s" : ""}
                       </Text>
                     </View>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <Pressable onPress={() => handleEditArea(area as any)}>
+                        <Edit2 size={16} color={colors.secondary} />
+                      </Pressable>
+                      <Pressable onPress={() => handleDeleteArea(area as any)}>
+                        <Trash2 size={16} color={colors.destructive} />
+                      </Pressable>
+                    </View>
                   </View>
                 ))
               )}
@@ -366,12 +458,7 @@ export default function EmpleadosScreen() {
         ) : (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: 16 }}>
-              <Text style={s.sectionLabel}>{editingEmpId ? "Editar empleado" : "Nuevo empleado"}</Text>
-              {editingEmpId && (
-                <Pressable onPress={cancelEdit} style={{ marginTop: 8 }}>
-                  <Text style={{ fontSize: 11, color: colors.destructive, fontWeight: '700' }}>CANCELAR EDICION</Text>
-                </Pressable>
-              )}
+              <Text style={s.sectionLabel}>Nuevo empleado</Text>
             </View>
             <View style={s.card}>
               <Text style={s.fieldLabel}>Nombre completo</Text>
@@ -402,9 +489,9 @@ export default function EmpleadosScreen() {
                   ))}
                 </View>
               )}
-              <Pressable style={[s.addEmpBtn, editingEmpId ? { backgroundColor: colors.secondary } : null]} onPress={handleAddEmpleado}>
-                {editingEmpId ? <Check size={16} color="#fff" /> : <UserPlus size={16} color="#fff" />}
-                <Text style={s.addEmpBtnText}>{editingEmpId ? "Guardar Cambios" : "Registrar Empleado"}</Text>
+              <Pressable style={s.addEmpBtn} onPress={handleAddEmpleado}>
+                <UserPlus size={16} color="#fff" />
+                <Text style={s.addEmpBtnText}>Registrar Empleado</Text>
               </Pressable>
             </View>
 
@@ -433,9 +520,9 @@ export default function EmpleadosScreen() {
                       </View>
                       <View style={{ flexDirection: 'row', gap: 10 }}>
                         <Pressable onPress={() => handleEdit(emp)}>
-                          <Edit2 size={16} color={colors.mutedForeground} />
+                          <Edit2 size={16} color={colors.secondary} />
                         </Pressable>
-                        <Pressable onPress={() => handleDelete(emp.id)}>
+                        <Pressable onPress={() => handleDelete(emp.id, emp.nombre)}>
                           <Trash2 size={16} color={colors.destructive} />
                         </Pressable>
                       </View>
@@ -448,6 +535,90 @@ export default function EmpleadosScreen() {
         )}
         <View style={s.bottomPad} />
       </ScrollView>
+
+      <Modal
+        visible={!!editingEmpId}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={cancelEdit}
+      >
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Editar Empleado</Text>
+              <Pressable onPress={cancelEdit} style={s.closeBtn}>
+                <X size={20} color={colors.secondary} />
+              </Pressable>
+            </View>
+
+            <Text style={s.fieldLabel}>Nombre completo</Text>
+            <TextInput
+              style={[s.input, { marginBottom: 16 }]}
+              placeholder="Nombre del empleado"
+              placeholderTextColor={colors.mutedForeground}
+              value={nuevoEmp}
+              onChangeText={setNuevoEmp}
+              autoFocus
+            />
+
+            <Text style={s.fieldLabel}>Seleccionar área</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 20 }}>
+              <View style={[s.areaChips, { marginTop: 0 }]}>
+                {areas.map((area) => (
+                  <Pressable
+                    key={area.id}
+                    style={[s.chip, areaSelId === area.id && s.chipSel]}
+                    onPress={() => setAreaSelId(area.id)}
+                  >
+                    <Text style={[s.chipText, areaSelId === area.id && s.chipTextSel]}>
+                      {area.nombre}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+
+            <Pressable style={s.addEmpBtn} onPress={handleAddEmpleado}>
+              <Check size={18} color="#fff" />
+              <Text style={s.addEmpBtnText}>Guardar Cambios</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={!!editingAreaId}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={cancelEdit}
+      >
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Editar Área</Text>
+              <Pressable onPress={cancelEdit} style={s.closeBtn}>
+                <X size={20} color={colors.secondary} />
+              </Pressable>
+            </View>
+
+            <Text style={s.fieldLabel}>Nombre del área</Text>
+            <TextInput
+              style={[s.input, { marginBottom: 20 }]}
+              placeholder="Nombre del área"
+              placeholderTextColor={colors.mutedForeground}
+              value={tempAreaNombre}
+              onChangeText={setTempAreaNombre}
+              autoCapitalize="characters"
+              autoFocus
+            />
+
+            <Pressable style={s.addEmpBtn} onPress={handleSaveArea}>
+              <Check size={18} color="#fff" />
+              <Text style={s.addEmpBtnText}>Guardar Cambios</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

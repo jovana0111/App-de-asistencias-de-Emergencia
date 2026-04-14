@@ -138,11 +138,22 @@ export interface RegistroAsistencia {
   salida: string;
 }
 
+export interface AlertConfig {
+  show: boolean;
+  title: string;
+  message: string;
+  type: "info" | "confirm";
+  onConfirm?: () => void;
+  onCancel?: () => void;
+}
+
 interface AppContextType {
   areas: Area[];
   empleados: Empleado[];
   registros: RegistroAsistencia[];
   addArea: (nombre: string) => void;
+  updateArea: (id: string, nombre: string) => void;
+  deleteArea: (id: string) => void;
   addEmpleado: (nombre: string, areaId: string) => void;
   updateEmpleado: (id: string, nombre: string, areaId: string) => void;
   deleteEmpleado: (id: string) => void;
@@ -152,6 +163,10 @@ interface AppContextType {
   clearRegistros: () => void;
   getAreaByEmpleado: (empleadoId: string) => Area | undefined;
   importEmpleados: (data: { nombre: string; area: string }[]) => void;
+  assignAreaToEmpleado: (empleadoId: string, areaNombre: string) => void;
+  showAlert: (config: Omit<AlertConfig, "show">) => void;
+  hideAlert: () => void;
+  alertConfig: AlertConfig;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -166,6 +181,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [areas, setAreas] = useState<Area[]>([]);
   const [empleados, setEmpleados] = useState<Empleado[]>([]);
   const [registros, setRegistros] = useState<RegistroAsistencia[]>([]);
+  const [alertConfig, setAlertConfig] = useState<AlertConfig>({
+    show: false,
+    title: "",
+    message: "",
+    type: "info",
+  });
 
   useEffect(() => {
     loadData();
@@ -229,13 +250,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORAGE_KEYS.REGISTROS, JSON.stringify(data));
   };
 
-  const genId = () =>
-    Date.now().toString() + Math.random().toString(36).substr(2, 9);
+  const genId = useCallback(
+    () => Date.now().toString() + Math.random().toString(36).substr(2, 9),
+    []
+  );
 
   const addArea = useCallback(
     (nombre: string) => {
       const nueva: Area = { id: genId(), nombre: nombre.trim() };
       const updated = [...areas, nueva];
+      setAreas(updated);
+      saveAreas(updated);
+    },
+    [areas]
+  );
+ 
+  const updateArea = useCallback(
+    (id: string, nombre: string) => {
+      const updated = areas.map((a) =>
+        a.id === id ? { ...a, nombre: nombre.trim() } : a
+      );
+      setAreas(updated);
+      saveAreas(updated);
+    },
+    [areas]
+  );
+ 
+  const deleteArea = useCallback(
+    (id: string) => {
+      const updated = areas.filter((a) => a.id !== id);
       setAreas(updated);
       saveAreas(updated);
     },
@@ -315,6 +358,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [empleados, areas]
   );
 
+  const assignAreaToEmpleado = useCallback(
+    (empleadoId: string, areaNombre: string) => {
+      if (!areaNombre.trim()) return;
+
+      let currentAreas = [...areas];
+      let area = currentAreas.find(
+        (a) => a.nombre.toLowerCase() === areaNombre.trim().toLowerCase()
+      );
+
+      let finalAreaId = "";
+      if (!area) {
+        const nueva: Area = { id: genId(), nombre: areaNombre.trim() };
+        currentAreas.push(nueva);
+        setAreas(currentAreas);
+        saveAreas(currentAreas);
+        finalAreaId = nueva.id;
+      } else {
+        finalAreaId = area.id;
+      }
+
+      const updated = empleados.map((e) =>
+        e.id === empleadoId ? { ...e, areaId: finalAreaId } : e
+      );
+      setEmpleados(updated);
+      saveEmpleados(updated);
+    },
+    [areas, empleados, genId]
+  );
+
+  const showAlert = useCallback((config: Omit<AlertConfig, "show">) => {
+    setAlertConfig({ ...config, show: true });
+  }, []);
+
+  const hideAlert = useCallback(() => {
+    setAlertConfig((prev) => ({ ...prev, show: false }));
+  }, []);
+
   const importEmpleados = useCallback(
     (data: { nombre: string; area: string }[]) => {
       const newAreas = [...areas];
@@ -347,7 +427,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveAreas(newAreas);
       saveEmpleados(newEmpleados);
     },
-    [areas, empleados]
+    [areas, empleados, genId]
   );
 
   return (
@@ -357,6 +437,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         empleados,
         registros,
         addArea,
+        updateArea,
+        deleteArea,
         addEmpleado,
         updateEmpleado,
         deleteEmpleado,
@@ -366,10 +448,87 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         clearRegistros,
         getAreaByEmpleado,
         importEmpleados,
+        assignAreaToEmpleado,
+        showAlert,
+        hideAlert,
+        alertConfig,
       }}
     >
       {children}
+      <GlobalAlert />
     </AppContext.Provider>
+  );
+}
+
+function GlobalAlert() {
+  const { alertConfig, hideAlert } = useApp();
+  if (!alertConfig.show) return null;
+
+  const handleConfirm = () => {
+    alertConfig.onConfirm?.();
+    hideAlert();
+  };
+
+  const handleCancel = () => {
+    alertConfig.onCancel?.();
+    hideAlert();
+  };
+
+  return (
+    <div style={{
+      position: 'fixed',
+      top: 0, left: 0, right: 0, bottom: 0,
+      backgroundColor: 'rgba(33,7,6,0.65)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 99999,
+      backdropFilter: 'blur(4px)',
+      padding: 20
+    }}>
+      <div style={{
+        backgroundColor: '#FFFFFF',
+        width: '100%',
+        maxWidth: 360,
+        borderRadius: 24,
+        padding: 24,
+        boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
+        animation: 'alertIn 0.3s ease-out'
+      }}>
+        <h3 style={{ margin: '0 0 10px', fontSize: 18, color: '#210706', fontWeight: 700 }}>{alertConfig.title}</h3>
+        <p style={{ margin: '0 0 24px', fontSize: 14, color: '#5E657B', lineHeight: 1.5 }}>{alertConfig.message}</p>
+        
+        <div style={{ display: 'flex', gap: 12 }}>
+          {alertConfig.type === 'confirm' && (
+            <button 
+              onClick={handleCancel}
+              style={{
+                flex: 1, backgroundColor: '#F1E6D2', border: 'none', borderRadius: 12,
+                padding: '12px', fontSize: 14, fontWeight: 700, color: '#5E657B', cursor: 'pointer'
+              }}
+            >
+              Cancelar
+            </button>
+          )}
+          <button 
+            onClick={handleConfirm}
+            style={{
+              flex: 2, backgroundColor: alertConfig.type === 'confirm' ? '#891D1A' : '#5E657B', 
+              border: 'none', borderRadius: 12, padding: '12px', fontSize: 14, 
+              fontWeight: 700, color: '#FFFFFF', cursor: 'pointer'
+            }}
+          >
+            {alertConfig.type === 'confirm' ? 'Aceptar' : 'Entendido'}
+          </button>
+        </div>
+      </div>
+      <style>{`
+        @keyframes alertIn {
+          from { opacity: 0; transform: scale(0.9) translateY(20px); }
+          to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+      `}</style>
+    </div>
   );
 }
 
@@ -378,4 +537,3 @@ export function useApp() {
   if (!ctx) throw new Error("useApp must be used within AppProvider");
   return ctx;
 }
-

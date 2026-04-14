@@ -19,11 +19,12 @@ import logo from "../../assets/images/logo.png";
 
 export default function RegistroScreen() {
   const colors = useColors();
-  const { areas, empleados, addRegistro } = useApp();
+  const { areas, empleados, addRegistro, assignAreaToEmpleado, showAlert } = useApp();
 
   const [busqueda, setBusqueda] = useState("");
   const [sugerencias, setSugerencias] = useState<Empleado[]>([]);
   const [empleadoSel, setEmpleadoSel] = useState<Empleado | null>(null);
+  const [areaEdit, setAreaEdit] = useState("");
   const [turnoIdx, setTurnoIdx] = useState(0);
 
   const getInitialTimes = () => getTurnoDatetimes(0, new Date());
@@ -60,6 +61,8 @@ export default function RegistroScreen() {
     setEmpleadoSel(emp);
     setBusqueda(emp.nombre);
     setSugerencias([]);
+    const area = areas.find((a) => a.id === emp.areaId);
+    setAreaEdit(area?.nombre ?? "");
   };
 
   const getAreaNombre = () => {
@@ -70,29 +73,34 @@ export default function RegistroScreen() {
 
   const handleAgregarLista = useCallback(() => {
     if (!empleadoSel) {
-      Alert.alert("Error", "Selecciona un empleado");
+      showAlert({ title: "Error", message: "Selecciona un empleado de la lista primero.", type: "info" });
       return;
     }
     if (!entrada || !salida) {
-      Alert.alert("Error", "Completa las horas de entrada y salida");
+      showAlert({ title: "Error", message: "Debes completar las horas de entrada y salida.", type: "info" });
       return;
     }
     const registro: RegistroAsistencia = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
       empleadoId: empleadoSel.id,
       empleadoNombre: empleadoSel.nombre,
-      areaNombre: getAreaNombre(),
+      areaNombre: areaEdit || getAreaNombre(),
       turno: TURNOS[turnoIdx].nombre,
       fecha: todayDate(),
       entrada,
       salida,
     };
     addRegistro(registro);
-    Alert.alert("Agregado", `${empleadoSel.nombre} en lista`);
+    showAlert({ 
+      title: "Agregado", 
+      message: `${empleadoSel.nombre} ha sido agregado correctamente a la lista de asistencia.`, 
+      type: "info" 
+    });
     setBusqueda("");
     setEmpleadoSel(null);
+    setAreaEdit("");
     actualizarHorasTurno(turnoIdx);
-  }, [empleadoSel, entrada, salida, turnoIdx, areas, addRegistro]);
+  }, [empleadoSel, entrada, salida, turnoIdx, areas, addRegistro, areaEdit, showAlert]);
 
   const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
@@ -302,11 +310,21 @@ export default function RegistroScreen() {
             </View>
           )}
           <Text style={s.fieldLabel}>Area asignada</Text>
-          <View style={s.areaDisplay}>
-            <Text style={s.areaText}>
-              {getAreaNombre() || (empleadoSel ? "Sin area" : "—")}
-            </Text>
-          </View>
+          <TextInput
+            style={[s.input, { backgroundColor: colors.accent, color: colors.primary, fontWeight: '700', marginBottom: 0 }]}
+            placeholder={empleadoSel ? "ESCRIBA EL AREA..." : "—"}
+            placeholderTextColor={colors.mutedForeground}
+            value={areaEdit}
+            onChangeText={setAreaEdit}
+            onEndEditing={() => {
+              if (empleadoSel && areaEdit.trim()) {
+                assignAreaToEmpleado(empleadoSel.id, areaEdit);
+              }
+            }}
+            editable={!!empleadoSel}
+            selectTextOnFocus={true}
+            autoCapitalize="characters"
+          />
         </View>
 
         <Text style={s.sectionLabel}>Turno y horario</Text>

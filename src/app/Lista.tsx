@@ -45,29 +45,45 @@ interface RegistroRowProps {
   item: RegistroAsistencia;
   onDelete: (id: string, nombre: string) => void;
   onUpdate: (id: string, changes: Partial<RegistroAsistencia>) => void;
+  onUpdateEmpleadoArea: (empleadoId: string, areaNombre: string) => void;
 }
 
-function RegistroRow({ item, onDelete, onUpdate }: RegistroRowProps) {
+function RegistroRow({ item, onDelete, onUpdate, onUpdateEmpleadoArea }: RegistroRowProps) {
   const [editing, setEditing] = useState(false);
   const [entrada, setEntrada] = useState(item.entrada);
   const [salida, setSalida] = useState(item.salida);
+  const [areaNombre, setAreaNombre] = useState(item.areaNombre);
 
   const handleSave = () => {
-    onUpdate(item.id, { entrada, salida });
+    onUpdate(item.id, { entrada, salida, areaNombre });
+    if (item.empleadoId && areaNombre.trim()) {
+      onUpdateEmpleadoArea(item.empleadoId, areaNombre);
+    }
     setEditing(false);
   };
 
   const handleCancel = () => {
     setEntrada(item.entrada);
     setSalida(item.salida);
+    setAreaNombre(item.areaNombre);
     setEditing(false);
   };
 
   return (
     <div className="lista-row">
       <div className="lista-row-top">
-        {item.areaNombre && (
-          <span className="lista-badge">{item.areaNombre}</span>
+        {editing ? (
+          <input
+            className="lista-area-input"
+            value={areaNombre}
+            onChange={(e) => setAreaNombre(e.target.value)}
+            autoCapitalize="characters"
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            placeholder="AREA..."
+          />
+        ) : (
+          item.areaNombre && <span className="lista-badge">{item.areaNombre}</span>
         )}
         <span className="lista-nombre">{item.empleadoNombre}</span>
         <div className="lista-row-actions">
@@ -144,7 +160,7 @@ function RegistroRow({ item, onDelete, onUpdate }: RegistroRowProps) {
 // ─── main component ─────────────────────────────────────────────────────────
 
 export default function ListaScreen() {
-  const { registros, deleteRegistro, clearRegistros, updateRegistro } = useApp();
+  const { registros, deleteRegistro, clearRegistros, updateRegistro, assignAreaToEmpleado, showAlert } = useApp();
 
   // Group by turno
   const turnosMap = new Map<string, RegistroAsistencia[]>();
@@ -160,15 +176,21 @@ export default function ListaScreen() {
     setCollapsed((prev) => ({ ...prev, [turno]: !prev[turno] }));
 
   const handleDelete = (id: string, nombre: string) => {
-    if (confirm(`¿Eliminar el registro de ${nombre}?`)) {
-      deleteRegistro(id);
-    }
+    showAlert({
+      title: "Eliminar Registro",
+      message: `¿Eliminar el registro de ${nombre}?`,
+      type: "confirm",
+      onConfirm: () => deleteRegistro(id)
+    });
   };
 
   const handleClear = () => {
-    if (confirm("¿Limpiar lista? Esto eliminará todos los registros.")) {
-      clearRegistros();
-    }
+    showAlert({
+      title: "Limpiar Lista",
+      message: "¿Estás seguro de limpiar toda la lista? Esta acción no se puede deshacer.",
+      type: "confirm",
+      onConfirm: () => clearRegistros()
+    });
   };
 
   return (
@@ -238,6 +260,7 @@ export default function ListaScreen() {
                           item={item}
                           onDelete={handleDelete}
                           onUpdate={updateRegistro}
+                          onUpdateEmpleadoArea={assignAreaToEmpleado}
                         />
                       </div>
                     ))}
@@ -490,6 +513,24 @@ export default function ListaScreen() {
         .lista-icon-btn--success { color: #2e7d32; }
         .lista-icon-btn--success:hover { background: #e8f5e9; }
         .lista-icon-btn--cancel:hover { background: #EDE0CC; }
+
+        .lista-area-input {
+          background: #891D1A;
+          color: #fff;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.5px;
+          border-radius: 5px;
+          padding: 3px 7px;
+          text-transform: uppercase;
+          border: 1px solid #fff;
+          width: 80px;
+          margin-right: 4px;
+        }
+        .lista-area-input:focus {
+          outline: none;
+          background: #6d1715;
+        }
 
         /* ── Horario row ── */
         .lista-horario {
