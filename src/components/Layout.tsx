@@ -1,4 +1,3 @@
-import { View, StyleSheet, Pressable, Text } from "react-native";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { Clock, Users, List as ListIcon } from "lucide-react";
 import { useColors } from "../hooks/useColors";
@@ -7,7 +6,6 @@ export default function Layout() {
   const colors = useColors();
   const navigate = useNavigate();
   const location = useLocation();
-  const s = styles(colors);
 
   const tabs = [
     { name: "Registro", path: "/registro", icon: Clock },
@@ -16,75 +14,79 @@ export default function Layout() {
   ];
 
   return (
-    <View style={s.container}>
-      <View style={s.mainWrapper}>
-        <View style={s.content}>
+    <div style={{
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      minHeight: "100dvh",
+      backgroundColor: "#210706",
+    }}>
+      <div style={{
+        display: "flex",
+        flexDirection: "column",
+        width: "100%",
+        maxWidth: 500,
+        height: "100dvh",
+        backgroundColor: colors.background,
+        boxShadow: "0 0 20px rgba(0,0,0,0.3)",
+        overflow: "hidden",
+      }}>
+        {/* Content area — takes remaining space, clips scroll internally */}
+        <div style={{
+          flex: 1,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          minHeight: 0,
+        }}>
           <Outlet />
-        </View>
-        <View style={s.tabBar}>
+        </div>
+
+        {/* Tab bar — fixed at bottom */}
+        <div style={{
+          display: "flex",
+          flexDirection: "row",
+          height: 64,
+          backgroundColor: colors.card,
+          borderTop: `1px solid ${colors.border}`,
+          paddingBottom: 8,
+          flexShrink: 0,
+        }}>
           {tabs.map((tab) => {
             const isActive = location.pathname === tab.path;
+            const color = isActive ? colors.primary : colors.mutedForeground;
             return (
-              <Pressable
+              <button
                 key={tab.path}
-                style={s.tabItem}
-                onPress={() => navigate(tab.path)}
+                onClick={() => navigate(tab.path)}
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingTop: 6,
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  gap: 3,
+                }}
               >
-              <tab.icon
-                  size={20}
-                  color={isActive ? colors.primary : colors.mutedForeground}
-                />
-                <Text
-                  style={[
-                    s.tabText,
-                    { color: isActive ? colors.primary : colors.mutedForeground },
-                  ]}
-                >
+                <tab.icon size={20} color={color} />
+                <span style={{
+                  fontSize: 10,
+                  fontWeight: 600,
+                  color,
+                  fontFamily: "inherit",
+                }}>
                   {tab.name}
-                </Text>
-              </Pressable>
+                </span>
+              </button>
             );
           })}
-        </View>
-      </View>
-    </View>
+        </div>
+      </div>
+    </div>
   );
 }
-
-const styles = (colors: any) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#210706", // Dark background for the desert effect outside the phone
-  },
-  mainWrapper: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 500,
-    alignSelf: "center",
-    backgroundColor: colors.background,
-    boxShadow: "0 0 20px rgba(0,0,0,0.3)", // Web shadow
-  },
-  content: {
-    flex: 1,
-  },
-  tabBar: {
-    flexDirection: "row",
-    height: 64,
-    backgroundColor: colors.card,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingBottom: 8,
-  },
-  tabItem: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingTop: 6,
-  },
-  tabText: {
-    fontSize: 10,
-    marginTop: 3,
-    fontWeight: "600",
-  },
-});
 

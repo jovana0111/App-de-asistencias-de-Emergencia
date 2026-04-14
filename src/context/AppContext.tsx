@@ -147,6 +147,7 @@ interface AppContextType {
   updateEmpleado: (id: string, nombre: string, areaId: string) => void;
   deleteEmpleado: (id: string) => void;
   addRegistro: (registro: RegistroAsistencia) => void;
+  updateRegistro: (id: string, changes: Partial<RegistroAsistencia>) => void;
   deleteRegistro: (id: string) => void;
   clearRegistros: () => void;
   getAreaByEmpleado: (empleadoId: string) => Area | undefined;
@@ -280,6 +281,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [registros]
   );
 
+  const updateRegistro = useCallback(
+    (id: string, changes: Partial<RegistroAsistencia>) => {
+      const updated = registros.map((r) =>
+        r.id === id ? { ...r, ...changes } : r
+      );
+      setRegistros(updated);
+      saveRegistros(updated);
+    },
+    [registros]
+  );
+
   const deleteRegistro = useCallback(
     (id: string) => {
       const updated = registros.filter((r) => r.id !== id);
@@ -349,6 +361,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateEmpleado,
         deleteEmpleado,
         addRegistro,
+        updateRegistro,
         deleteRegistro,
         clearRegistros,
         getAreaByEmpleado,
